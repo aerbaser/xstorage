@@ -1,0 +1,208 @@
+{
+  "version": 1,
+  "exported_at": "2026-04-03T11:20:33.374Z",
+  "milestones": [
+    {
+      "id": "M001",
+      "title": "",
+      "status": "queued",
+      "depends_on": [],
+      "created_at": "2026-04-03T11:18:07.996Z",
+      "completed_at": null,
+      "vision": "Построить фундамент XStorage: модель данных для всех типов активов, AI-pipeline для автоклассификации и группировки, версионирование документов, chat-интерфейс с семантическим поиском, и базовый веб-UI.",
+      "success_criteria": [
+        "Загружаю 10+ документов разных типов → каждый правильно классифицирован по типу, компании, сфере",
+        "Criticality присвоен автоматически: учредительные = critical, чеки = low",
+        "Семантический поиск находит документы по свободному запросу",
+        "Веб-интерфейс: чат работает, dashboard показывает последние активы",
+        "Версионирование: новый документ замещает старый, старый в архиве",
+        "Auth: регистрация, логин, приглашение партнёра"
+      ],
+      "key_risks": [
+        {
+          "risk": "LLM через CLI может быть слишком медленным для realtime-чата",
+          "whyItMatters": "Если классификация занимает 30+ секунд, UX страдает. Нужна async pipeline с очередью."
+        },
+        {
+          "risk": "Семантический поиск требует vector embeddings — через CLI или отдельный сервис?",
+          "whyItMatters": "Без рабочего поиска чат-интерфейс бесполезен."
+        },
+        {
+          "risk": "Модель данных для 5 типов активов с первого дня — если неправильная, каскадный эффект",
+          "whyItMatters": "M2 и M3 строятся на этой модели. Переделка = переделка всего."
+        }
+      ],
+      "proof_strategy": [
+        {
+          "riskOrUnknown": "CLI LLM latency",
+          "retireIn": "S02",
+          "whatWillBeProven": "Benchmark: время классификации одного документа через CLI. Если >15s — добавить async queue."
+        },
+        {
+          "riskOrUnknown": "Semantic search quality",
+          "retireIn": "S04",
+          "whatWillBeProven": "10 тестовых запросов на 50 документов — precision/recall приемлемы"
+        },
+        {
+          "riskOrUnknown": "Data model extensibility",
+          "retireIn": "S01",
+          "whatWillBeProven": "CRUD для всех 5 типов активов через единый API, без хаков"
+        }
+      ],
+      "verification_contract": "Каждый слайс имеет работающие API-эндпоинты или UI, проверяемые вручную и/или тестами.",
+      "verification_integration": "S04 (Chat) и S05 (Web UI) интегрируют результаты S01-S03. Финальная проверка: загрузить пачку документов через веб → классифицированы → найти через чат.",
+      "verification_operational": "Health endpoint, structured logs для AI pipeline (latency, classification confidence), error tracking.",
+      "verification_uat": "Загрузить реальные документы из бизнес-архива → проверить классификацию, группировку, поиск.",
+      "definition_of_done": [
+        "Все 5 типов активов: CRUD через API",
+        "AI-классификация: тип + компания + сфера + criticality",
+        "Семантический поиск по свободному запросу",
+        "Версионирование документов с архивом",
+        "Веб-интерфейс: чат + dashboard",
+        "Auth: регистрация, логин, invite партнёра",
+        "CI: lint + type-check + тесты проходят"
+      ],
+      "requirement_coverage": "R001 (AI classification) → S02\\nR002 (all asset types) → S01\\nR003 (chat interface) → S04\\nR004 (AI grouping) → S02\\nR005 (criticality) → S02\\nR006 (versioning) → S03\\nR013 (semantic search) → S04\\nR017 (CLI LLM provider) → S02\\nR018 (encrypted storage) → S01",
+      "boundary_map_markdown": "```\\n[Web UI (S05)] → [Chat API (S04)] → [AI Pipeline (S02)] → [LLM CLI Provider]\\n                                    → [Search Engine (S04)] → [Vector Store]\\n[Web UI (S05)] → [Asset API (S01)] → [Database] → [File Storage (encrypted)]\\n[Web UI (S05)] → [Auth (S06)] → [Database]\\n[Versioning (S03)] → [Asset API (S01)]\\n```"
+    }
+  ],
+  "slices": [
+    {
+      "milestone_id": "M001",
+      "id": "S01",
+      "title": "Data Model & Storage",
+      "status": "pending",
+      "risk": "medium",
+      "depends": [],
+      "demo": "Создаю актив любого типа через API, он сохраняется в облаке шифрованно",
+      "created_at": "2026-04-03T11:20:33.350Z",
+      "completed_at": null,
+      "full_summary_md": "",
+      "full_uat_md": "",
+      "goal": "Единая модель данных для всех типов активов + файловое хранилище с шифрованием",
+      "success_criteria": "CRUD для documents, passwords, cards, subscriptions, accounts через REST API. Файлы загружаются в cloud storage шифрованно.",
+      "proof_level": "integration",
+      "integration_closure": "API-эндпоинты готовы для использования S02-S06",
+      "observability_impact": "Structured logs для всех CRUD операций, health endpoint",
+      "sequence": 0,
+      "replan_triggered_at": null
+    },
+    {
+      "milestone_id": "M001",
+      "id": "S02",
+      "title": "AI Classification Pipeline",
+      "status": "pending",
+      "risk": "high",
+      "depends": [
+        "S01"
+      ],
+      "demo": "Загружаю PDF/фото/скрин → система определяет тип, компанию, criticality",
+      "created_at": "2026-04-03T11:20:33.350Z",
+      "completed_at": null,
+      "full_summary_md": "",
+      "full_uat_md": "",
+      "goal": "AI-pipeline через pluggable LLM provider: классификация, группировка, criticality scoring",
+      "success_criteria": "10 документов разных типов → каждый правильно классифицирован. Latency benchmark записан.",
+      "proof_level": "integration",
+      "integration_closure": "Classification результаты сохраняются в модель данных из S01",
+      "observability_impact": "Метрики: latency per classification, confidence score, provider used",
+      "sequence": 0,
+      "replan_triggered_at": null
+    },
+    {
+      "milestone_id": "M001",
+      "id": "S03",
+      "title": "Document Versioning",
+      "status": "pending",
+      "risk": "low",
+      "depends": [
+        "S01"
+      ],
+      "demo": "Загружаю новый договор → старый уходит в архив, новый на его место",
+      "created_at": "2026-04-03T11:20:33.351Z",
+      "completed_at": null,
+      "full_summary_md": "",
+      "full_uat_md": "",
+      "goal": "Версионирование документов с архивом и историей",
+      "success_criteria": "Загружаю v2 документа → v1 archived, v2 active. История видна через API.",
+      "proof_level": "integration",
+      "integration_closure": "Версионирование интегрировано в Asset API из S01",
+      "observability_impact": "Логи: version created, version archived",
+      "sequence": 0,
+      "replan_triggered_at": null
+    },
+    {
+      "milestone_id": "M001",
+      "id": "S04",
+      "title": "Chat Interface & Semantic Search",
+      "status": "pending",
+      "risk": "medium",
+      "depends": [
+        "S01",
+        "S02"
+      ],
+      "demo": "Пишу 'найди договор аренды' → получаю результаты",
+      "created_at": "2026-04-03T11:20:33.351Z",
+      "completed_at": null,
+      "full_summary_md": "",
+      "full_uat_md": "",
+      "goal": "Chat API + семантический поиск по всем активам",
+      "success_criteria": "10 тестовых запросов на 50 документов — релевантные результаты. Чат отвечает на вопросы о загруженных документах.",
+      "proof_level": "integration",
+      "integration_closure": "Chat использует classification из S02 и данные из S01 для поиска",
+      "observability_impact": "Метрики: search latency, result count, query type",
+      "sequence": 0,
+      "replan_triggered_at": null
+    },
+    {
+      "milestone_id": "M001",
+      "id": "S05",
+      "title": "Web UI Foundation",
+      "status": "pending",
+      "risk": "medium",
+      "depends": [
+        "S01",
+        "S02",
+        "S03",
+        "S04"
+      ],
+      "demo": "Веб-интерфейс: чат + dashboard с последними активами",
+      "created_at": "2026-04-03T11:20:33.351Z",
+      "completed_at": null,
+      "full_summary_md": "",
+      "full_uat_md": "",
+      "goal": "Next.js веб-приложение: chat-first с dashboard",
+      "success_criteria": "Чат работает в браузере. Dashboard показывает активы, группы, последние загрузки.",
+      "proof_level": "uat",
+      "integration_closure": "UI интегрирует все API: assets, chat, search, versioning",
+      "observability_impact": "Client-side error tracking, page load metrics",
+      "sequence": 0,
+      "replan_triggered_at": null
+    },
+    {
+      "milestone_id": "M001",
+      "id": "S06",
+      "title": "Auth & Multi-user",
+      "status": "pending",
+      "risk": "medium",
+      "depends": [
+        "S01"
+      ],
+      "demo": "Регистрация, логин, приглашение партнёра",
+      "created_at": "2026-04-03T11:20:33.351Z",
+      "completed_at": null,
+      "full_summary_md": "",
+      "full_uat_md": "",
+      "goal": "Аутентификация и базовая ролевая модель (owner + partner)",
+      "success_criteria": "Регистрация, логин, invite по email. Партнёр видит только разрешённые ветки.",
+      "proof_level": "integration",
+      "integration_closure": "Auth middleware защищает все API из S01-S05",
+      "observability_impact": "Auth events: login, signup, invite sent/accepted, failed auth attempts",
+      "sequence": 0,
+      "replan_triggered_at": null
+    }
+  ],
+  "tasks": [],
+  "decisions": [],
+  "verification_evidence": []
+}

@@ -1,0 +1,11 @@
+{
+  "primary": "M001",
+  "milestones": {
+    "M001": { "gate": "discussed", "context": "full" },
+    "M002": { "gate": "draft", "context": "draft" },
+    "M003": { "gate": "draft", "context": "draft" },
+    "M004": { "gate": "draft", "context": "draft" }
+  },
+  "total": 4,
+  "gates_completed": 4
+}
